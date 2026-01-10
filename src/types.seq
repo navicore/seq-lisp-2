@@ -1,0 +1,216 @@
+# SeqLisp 2 - Core Data Types
+#
+# Minimal type definitions for a Lisp:
+#   - Sexpr: the universal value type
+#   - Env: lexical environment for variable bindings
+#
+# Design principles:
+#   - Every word has explicit, verified stack effects
+#   - Predicates are non-destructive (dup before check)
+#   - Constructors are simple wrappers around Make-*
+
+# ============================================
+# S-Expression Type
+# ============================================
+#
+# The core value type. Every Lisp value is an Sexpr.
+# Using a union allows pattern matching and type safety.
+
+union Sexpr {
+  SNum    { value: Int }
+  SFloat  { value: Float }
+  SSym    { name: String }
+  SStr    { value: String }
+  SCons   { car: Sexpr, cdr: Sexpr }
+  SNil    { }
+  SFunc   { params: Sexpr, body: Sexpr, env: Env }
+}
+
+# ============================================
+# Environment Type
+# ============================================
+#
+# Lexical environment as a linked list of bindings.
+# Simple and functional - no mutation needed.
+
+union Env {
+  EnvEmpty  { }
+  EnvBind   { name: String, value: Sexpr, parent: Env }
+}
+
+# ============================================
+# Constructors
+# ============================================
+
+# Numbers
+: snum ( Int -- Sexpr )
+  Make-SNum ;
+
+: sfloat ( Float -- Sexpr )
+  Make-SFloat ;
+
+# Symbols
+: ssym ( String -- Sexpr )
+  Make-SSym ;
+
+# Strings
+: sstr ( String -- Sexpr )
+  Make-SStr ;
+
+# Lists
+: snil ( -- Sexpr )
+  Make-SNil ;
+
+: scons ( Sexpr Sexpr -- Sexpr )
+  Make-SCons ;
+
+# Functions
+: sfunc ( Sexpr Sexpr Env -- Sexpr )
+  Make-SFunc ;
+
+# Environment
+: env-empty ( -- Env )
+  Make-EnvEmpty ;
+
+: env-bind ( String Sexpr Env -- Env )
+  Make-EnvBind ;
+
+# ============================================
+# Predicates
+# ============================================
+#
+# All predicates: ( Sexpr -- Bool )
+# They consume the Sexpr. Use `dup` before if you need to keep it.
+
+: snum? ( Sexpr -- Bool )
+  variant.tag :SNum symbol.= ;
+
+: sfloat? ( Sexpr -- Bool )
+  variant.tag :SFloat symbol.= ;
+
+: ssym? ( Sexpr -- Bool )
+  variant.tag :SSym symbol.= ;
+
+: sstr? ( Sexpr -- Bool )
+  variant.tag :SStr symbol.= ;
+
+: scons? ( Sexpr -- Bool )
+  variant.tag :SCons symbol.= ;
+
+: snil? ( Sexpr -- Bool )
+  variant.tag :SNil symbol.= ;
+
+: sfunc? ( Sexpr -- Bool )
+  variant.tag :SFunc symbol.= ;
+
+# Compound predicates
+: atom? ( Sexpr -- Bool )
+  dup scons? swap snil? or not ;
+
+: list? ( Sexpr -- Bool )
+  dup scons? swap snil? or ;
+
+# Environment predicates
+: env-empty? ( Env -- Bool )
+  variant.tag :EnvEmpty symbol.= ;
+
+# ============================================
+# Accessors
+# ============================================
+#
+# Extract fields from Sexpr variants.
+# Caller must ensure correct type (use predicates first).
+
+: snum-val ( Sexpr -- Int )
+  0 variant.field-at ;
+
+: sfloat-val ( Sexpr -- Float )
+  0 variant.field-at ;
+
+: ssym-name ( Sexpr -- String )
+  0 variant.field-at ;
+
+: sstr-val ( Sexpr -- String )
+  0 variant.field-at ;
+
+: scar ( Sexpr -- Sexpr )
+  0 variant.field-at ;
+
+: scdr ( Sexpr -- Sexpr )
+  1 variant.field-at ;
+
+: sfunc-params ( Sexpr -- Sexpr )
+  0 variant.field-at ;
+
+: sfunc-body ( Sexpr -- Sexpr )
+  1 variant.field-at ;
+
+: sfunc-env ( Sexpr -- Env )
+  2 variant.field-at ;
+
+# Environment accessors
+: env-name ( Env -- String )
+  0 variant.field-at ;
+
+: env-value ( Env -- Sexpr )
+  1 variant.field-at ;
+
+: env-parent ( Env -- Env )
+  2 variant.field-at ;
+
+# ============================================
+# Result Type (for operations that can fail)
+# ============================================
+
+union Result {
+  Ok  { value: Sexpr }
+  Err { message: String }
+}
+
+: ok ( Sexpr -- Result )
+  Make-Ok ;
+
+: err ( String -- Result )
+  Make-Err ;
+
+: ok? ( Result -- Bool )
+  variant.tag :Ok symbol.= ;
+
+: err? ( Result -- Bool )
+  variant.tag :Err symbol.= ;
+
+: unwrap ( Result -- Sexpr )
+  0 variant.field-at ;
+
+: err-msg ( Result -- String )
+  0 variant.field-at ;
+
+# ============================================
+# Environment Operations
+# ============================================
+
+# Lookup a symbol in the environment
+# Returns Ok with value, or Err with message
+: env-lookup ( String Env -- Result )
+  dup env-empty? if
+    drop "undefined symbol: " swap string.concat err
+  else
+    dup env-name 2 pick string.equal? if
+      nip env-value ok
+    else
+      env-parent env-lookup
+    then
+  then ;
+
+# ============================================
+# Convenience
+# ============================================
+
+# Build a 2-element list (common case)
+: list2 ( Sexpr Sexpr -- Sexpr )
+  snil scons scons ;
+
+# Build a 3-element list
+: list3 ( Sexpr Sexpr Sexpr -- Sexpr )
+  snil scons scons scons ;
+

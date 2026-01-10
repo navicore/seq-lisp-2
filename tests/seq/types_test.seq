@@ -1,0 +1,66 @@
+# Tests for types.seq
+
+include "../../src/types"
+
+test "snum creates number"
+  42 snum dup snum? assert
+  snum-val 42 i.= assert
+;
+
+test "snil is nil"
+  snil snil? assert
+;
+
+test "scons creates pair"
+  1 snum 2 snum scons
+  dup scons? assert
+  dup scar snum-val 1 i.= assert
+  scdr snum-val 2 i.= assert
+;
+
+test "ssym creates symbol"
+  "foo" ssym dup ssym? assert
+  ssym-name "foo" string.= assert
+;
+
+test "atom? is true for atoms"
+  42 snum atom? assert
+  "x" ssym atom? assert
+  "hello" sstr atom? assert
+;
+
+test "atom? is false for lists"
+  snil atom? not assert
+  1 snum 2 snum scons atom? not assert
+;
+
+test "list? is true for lists"
+  snil list? assert
+  1 snum snil scons list? assert
+;
+
+test "env-lookup finds binding"
+  "x" 42 snum env-empty env-bind
+  "x" swap env-lookup
+  dup ok? assert
+  unwrap snum-val 42 i.= assert
+;
+
+test "env-lookup searches parent"
+  "x" 1 snum env-empty env-bind
+  "y" 2 snum swap env-bind
+  "x" swap env-lookup
+  dup ok? assert
+  unwrap snum-val 1 i.= assert
+;
+
+test "env-lookup returns error for missing"
+  env-empty "missing" swap env-lookup
+  err? assert
+;
+
+test "list2 builds 2-element list"
+  1 snum 2 snum list2
+  dup scar snum-val 1 i.= assert
+  scdr scar snum-val 2 i.= assert
+;

@@ -1,0 +1,11 @@
+# SeqLisp 2 - Entry Point
+#
+# Minimal Lisp interpreter in Seq.
+# Currently just loads types and runs tests.
+
+include "types"
+
+: main ( -- )
+  "SeqLisp 2 - Minimal Lisp" io.write-line
+  "Type definitions loaded." io.write-line
+;

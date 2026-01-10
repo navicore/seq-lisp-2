@@ -1,0 +1,81 @@
+# Manual test runner for types.seq
+# Run with: seqc build tests/seq/run_tests.seq -o target/test && ./target/test
+
+include "../../src/types"
+
+: test-snum ( -- )
+  "test snum... " io.write
+  42 snum dup snum?
+  if
+    snum-val 42 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (not snum)"
+  then
+  io.write-line
+;
+
+: test-snil ( -- )
+  "test snil... " io.write
+  snil snil? if "PASS" else "FAIL" then io.write-line
+;
+
+: test-scons ( -- )
+  "test scons... " io.write
+  1 snum 2 snum scons
+  dup scons? if
+    dup scar snum-val 1 i.= if
+      scdr snum-val 2 i.= if
+        "PASS"
+      else "FAIL (cdr)" then
+    else drop "FAIL (car)" then
+  else drop "FAIL (not cons)" then
+  io.write-line
+;
+
+: test-ssym ( -- )
+  "test ssym... " io.write
+  "foo" ssym dup ssym?
+  if ssym-name "foo" string.equal? if "PASS" else "FAIL (name)" then
+  else drop "FAIL (not sym)" then
+  io.write-line
+;
+
+: test-env-lookup ( -- )
+  "test env-lookup... " io.write
+  "x" 42 snum env-empty env-bind
+  "x" swap env-lookup
+  dup ok? if
+    unwrap snum-val 42 i.= if "PASS" else "FAIL (value)" then
+  else drop "FAIL (not ok)" then
+  io.write-line
+;
+
+: test-env-lookup-missing ( -- )
+  "test env-lookup missing... " io.write
+  env-empty "missing" swap env-lookup
+  err? if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-list2 ( -- )
+  "test list2... " io.write
+  1 snum 2 snum list2
+  dup scar snum-val 1 i.= if
+    scdr scar snum-val 2 i.= if "PASS" else "FAIL (second)" then
+  else drop "FAIL (first)" then
+  io.write-line
+;
+
+: main ( -- )
+  "Running SeqLisp 2 type tests..." io.write-line
+  "================================" io.write-line
+  test-snum
+  test-snil
+  test-scons
+  test-ssym
+  test-env-lookup
+  test-env-lookup-missing
+  test-list2
+  "================================" io.write-line
+  "All tests complete." io.write-line
+;
