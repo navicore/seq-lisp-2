@@ -1,0 +1,15 @@
+# Test stack order understanding
+
+: returns-two ( -- Int Int )
+  1 2 ;  # 1 is pushed first (bottom), 2 is pushed second (top)
+
+: test-order ( Int Int -- )
+  # Stack: a b with b on top
+  # If returns-two gives us 1 on bottom, 2 on top:
+  # Then first we should get 2, then 1
+  int->string io.write " (should be 2, top)" io.write-line
+  int->string io.write " (should be 1, bottom)" io.write-line ;
+
+: main ( -- )
+  returns-two test-order
+;

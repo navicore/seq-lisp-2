@@ -1,0 +1,176 @@
+# Tests for reader.seq
+# Run with: seqc build tests/seq/reader_test.seq -o target/test-reader && ./target/test-reader
+
+include "../../src/types"
+include "../../src/reader"
+
+: test-read-number ( -- )
+  "test read number... " io.write
+  "42" read
+  dup ok? if
+    unwrap dup snum? if
+      snum-val 42 i.= if "PASS" else "FAIL (wrong value)" then
+    else
+      drop "FAIL (not snum)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-negative ( -- )
+  "test read negative... " io.write
+  "-17" read
+  dup ok? if
+    unwrap dup snum? if
+      snum-val -17 i.= if "PASS" else "FAIL (wrong value)" then
+    else
+      drop "FAIL (not snum)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-float ( -- )
+  "test read float... " io.write
+  "3.14" read
+  dup ok? if
+    unwrap dup sfloat? if
+      drop "PASS"
+    else
+      drop "FAIL (not sfloat)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-symbol ( -- )
+  "test read symbol... " io.write
+  "foo" read
+  dup ok? if
+    unwrap dup ssym? if
+      ssym-name "foo" string.equal? if "PASS" else "FAIL (wrong name)" then
+    else
+      drop "FAIL (not ssym)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-string ( -- )
+  "test read string... " io.write
+  "\"hello\"" read
+  dup ok? if
+    unwrap dup sstr? if
+      sstr-val "hello" string.equal? if "PASS" else "FAIL (wrong value)" then
+    else
+      drop "FAIL (not sstr)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-nil ( -- )
+  "test read nil... " io.write
+  "()" read
+  dup ok? if
+    unwrap snil? if "PASS" else "FAIL (not snil)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-list ( -- )
+  "test read list... " io.write
+  "(1 2)" read
+  dup ok? if
+    unwrap dup scons? if
+      dup scar snum-val 1 i.= if
+        scdr scar snum-val 2 i.= if "PASS" else "FAIL (second)" then
+      else
+        drop "FAIL (first)"
+      then
+    else
+      drop "FAIL (not cons)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-nested ( -- )
+  "test read nested list... " io.write
+  "(a (b c))" read
+  dup ok? if
+    unwrap dup scons? if
+      dup scar ssym-name "a" string.equal? if
+        scdr scar scons? if "PASS" else "FAIL (inner not cons)" then
+      else
+        drop "FAIL (first not a)"
+      then
+    else
+      drop "FAIL (not cons)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-quote ( -- )
+  "test read quote... " io.write
+  "'x" read
+  dup ok? if
+    unwrap dup scons? if
+      dup scar ssym-name "quote" string.equal? if
+        scdr scar ssym-name "x" string.equal? if "PASS" else "FAIL (quoted)" then
+      else
+        drop "FAIL (not quote sym)"
+      then
+    else
+      drop "FAIL (not cons)"
+    then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-read-with-comment ( -- )
+  "test read with comment... " io.write
+  "; comment\n42" read
+  dup ok? if
+    unwrap snum-val 42 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: main ( -- )
+  "Running SeqLisp 2 reader tests..." io.write-line
+  "=================================" io.write-line
+  test-read-number
+  test-read-negative
+  test-read-float
+  test-read-symbol
+  test-read-string
+  test-read-nil
+  test-read-list
+  test-read-nested
+  test-read-quote
+  test-read-with-comment
+  "=================================" io.write-line
+  "All reader tests complete." io.write-line
+;

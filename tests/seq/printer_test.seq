@@ -1,0 +1,102 @@
+# Tests for printer.seq
+# Run with: seqc build tests/seq/printer_test.seq -o target/test-printer && ./target/test-printer
+
+include "../../src/types"
+include "../../src/printer"
+
+: test-print-number ( -- )
+  "test print number... " io.write
+  42 snum print "42" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-negative ( -- )
+  "test print negative... " io.write
+  -17 snum print "-17" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-float ( -- )
+  "test print float... " io.write
+  3.14 sfloat print
+  # Float->string may vary, just check it's not empty
+  string.length 0 i.> if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-symbol ( -- )
+  "test print symbol... " io.write
+  "foo" ssym print "foo" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-string ( -- )
+  "test print string... " io.write
+  "hello" sstr print "\"hello\"" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-nil ( -- )
+  "test print nil... " io.write
+  snil print "()" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-list ( -- )
+  "test print list... " io.write
+  1 snum 2 snum list2 print "(1 2)" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-nested ( -- )
+  "test print nested... " io.write
+  "a" ssym "b" ssym "c" ssym list2 list2
+  print "(a (b c))" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-simple-string ( -- )
+  "test print simple string... " io.write
+  "test" sstr print "\"test\"" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-result-ok ( -- )
+  "test print result ok... " io.write
+  42 snum ok print-result "42" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: test-print-result-err ( -- )
+  "test print result err... " io.write
+  "oops" err print-result "Error: oops" string.equal?
+  if "PASS" else "FAIL" then
+  io.write-line
+;
+
+: main ( -- )
+  "Running SeqLisp 2 printer tests..." io.write-line
+  "==================================" io.write-line
+  test-print-number
+  test-print-negative
+  test-print-float
+  test-print-symbol
+  test-print-string
+  test-print-nil
+  test-print-list
+  test-print-nested
+  test-print-simple-string
+  test-print-result-ok
+  test-print-result-err
+  "==================================" io.write-line
+  "All printer tests complete." io.write-line
+;

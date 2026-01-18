@@ -1,0 +1,23 @@
+include "reader"
+
+: main ( -- )
+  "Testing -2.5..." io.write-line
+  "-2.5" read
+  "After read" io.write-line
+  dup ok? if
+    "ok? is true" io.write-line
+    unwrap
+    "After unwrap" io.write-line
+    dup sfloat? if
+      "Is sfloat" io.write-line
+    else
+      "Not sfloat" io.write-line
+    then
+    drop
+    "After drop" io.write-line
+  else
+    "Parse error" io.write-line
+    drop
+  then
+  "Done" io.write-line
+;

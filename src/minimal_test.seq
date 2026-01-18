@@ -1,0 +1,51 @@
+include "types"
+
+union Reader {
+  RState { input: String, pos: Int }
+}
+
+: reader-new ( String -- Reader )
+  0 Make-RState ;
+
+: reader-input ( Reader -- String )
+  0 variant.field-at ;
+
+: reader-pos ( Reader -- Int )
+  1 variant.field-at ;
+
+: reader-peek ( Reader -- Int )
+  dup reader-pos swap reader-input swap string.char-at ;
+
+# Fixed: only drop the char, keep the reader
+: parse-items ( Reader -- Result Reader )
+  dup reader-peek            # Reader char
+  dup -1 i.= if
+    drop "eof" err swap      # drop char, then Reader -> Result Reader
+  else
+    dup 41 i.= if            # Reader char (checking for ')')
+      drop                   # Reader
+      snil ok swap           # Result Reader
+    else
+      drop
+      # Simulate read-sexpr
+      42 snum ok swap          # Result Reader
+      over err? if
+        # error - do nothing
+      else
+        swap unwrap swap       # element Reader
+        parse-items            # Result Reader after element
+        over err? if
+          rot drop             # Result Reader (drop element)
+        else
+          swap unwrap          # element Reader rest
+          rot swap scons       # Reader (element . rest)
+          ok swap              # Result Reader
+        then
+      then
+    then
+  then ;
+
+: main ( -- )
+  "abc)" reader-new parse-items drop drop
+  "ok" io.write-line
+;

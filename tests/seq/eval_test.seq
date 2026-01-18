@@ -1,0 +1,211 @@
+# Tests for eval.seq
+# Run with: seqc build tests/seq/eval_test.seq -o target/test-eval && ./target/test-eval
+
+include "../../src/types"
+include "../../src/reader"
+include "../../src/eval"
+
+: eval-str ( String -- Result )
+  read dup err? if
+  else
+    unwrap env-empty eval drop
+  then ;
+
+: test-eval-number ( -- )
+  "test eval number... " io.write
+  "42" eval-str
+  dup ok? if
+    unwrap snum-val 42 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-quote ( -- )
+  "test eval quote... " io.write
+  "'foo" eval-str
+  dup ok? if
+    unwrap ssym-name "foo" string.equal? if "PASS" else "FAIL (wrong sym)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-if-true ( -- )
+  "test eval if true... " io.write
+  "(if t 1 2)" eval-str
+  dup ok? if
+    unwrap snum-val 1 i.= if "PASS" else "FAIL (wrong branch)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-if-false ( -- )
+  "test eval if false... " io.write
+  "(if () 1 2)" eval-str
+  dup ok? if
+    unwrap snum-val 2 i.= if "PASS" else "FAIL (wrong branch)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-add ( -- )
+  "test eval add... " io.write
+  "(+ 1 2)" eval-str
+  dup ok? if
+    unwrap snum-val 3 i.= if "PASS" else "FAIL (wrong sum)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-sub ( -- )
+  "test eval sub... " io.write
+  "(- 5 3)" eval-str
+  dup ok? if
+    unwrap snum-val 2 i.= if "PASS" else "FAIL (wrong diff)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-mul ( -- )
+  "test eval mul... " io.write
+  "(* 4 5)" eval-str
+  dup ok? if
+    unwrap snum-val 20 i.= if "PASS" else "FAIL (wrong product)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-car ( -- )
+  "test eval car... " io.write
+  "(car '(a b c))" eval-str
+  dup ok? if
+    unwrap ssym-name "a" string.equal? if "PASS" else "FAIL (wrong car)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-cdr ( -- )
+  "test eval cdr... " io.write
+  "(cdr '(a b c))" eval-str
+  dup ok? if
+    unwrap scar ssym-name "b" string.equal? if "PASS" else "FAIL (wrong cdr)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-cons ( -- )
+  "test eval cons... " io.write
+  "(cons 'a '(b c))" eval-str
+  dup ok? if
+    unwrap scar ssym-name "a" string.equal? if "PASS" else "FAIL (wrong cons)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-atom-true ( -- )
+  "test eval atom true... " io.write
+  "(atom 'a)" eval-str
+  dup ok? if
+    unwrap ssym-name "t" string.equal? if "PASS" else "FAIL (not t)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-atom-false ( -- )
+  "test eval atom false... " io.write
+  "(atom '(a b))" eval-str
+  dup ok? if
+    unwrap snil? if "PASS" else "FAIL (not nil)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-eq-true ( -- )
+  "test eval eq true... " io.write
+  "(eq 'a 'a)" eval-str
+  dup ok? if
+    unwrap ssym-name "t" string.equal? if "PASS" else "FAIL (not t)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-eq-false ( -- )
+  "test eval eq false... " io.write
+  "(eq 'a 'b)" eval-str
+  dup ok? if
+    unwrap snil? if "PASS" else "FAIL (not nil)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-lt ( -- )
+  "test eval lt... " io.write
+  "(< 1 2)" eval-str
+  dup ok? if
+    unwrap ssym-name "t" string.equal? if "PASS" else "FAIL (not t)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-lambda ( -- )
+  "test eval lambda... " io.write
+  "(lambda (x) x)" eval-str
+  dup ok? if
+    unwrap sfunc? if "PASS" else "FAIL (not func)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: main ( -- )
+  "Running SeqLisp 2 eval tests..." io.write-line
+  "================================" io.write-line
+  test-eval-number
+  test-eval-quote
+  test-eval-if-true
+  test-eval-if-false
+  test-eval-add
+  test-eval-sub
+  test-eval-mul
+  test-eval-car
+  test-eval-cdr
+  test-eval-cons
+  test-eval-atom-true
+  test-eval-atom-false
+  test-eval-eq-true
+  test-eval-eq-false
+  test-eval-lt
+  test-eval-lambda
+  "================================" io.write-line
+  "All eval tests complete." io.write-line
+;

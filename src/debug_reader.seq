@@ -1,0 +1,31 @@
+include "types"
+
+union Reader {
+  RState { input: String, pos: Int }
+}
+
+: reader-new ( String -- Reader )
+  0 Make-RState ;
+
+: reader-pos ( Reader -- Int )
+  1 variant.field-at ;
+
+# Just test what parse-decimal returns
+: test-decimal ( Float Float Reader -- )
+  "Starting with Float Float Reader on stack" io.write-line
+  # Simulate what parse-decimal does on the else branch (no more digits)
+  # It does: drop nip
+  drop nip
+  "After drop nip, should have just Float" io.write-line
+  # Now test sfloat
+  sfloat
+  "sfloat succeeded" io.write-line
+  drop
+  "Done" io.write-line
+;
+
+: main ( -- )
+  "Running test..." io.write-line
+  3.14 10.0 "test" reader-new
+  test-decimal
+;

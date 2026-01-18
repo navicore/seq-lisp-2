@@ -1,0 +1,68 @@
+# SeqLisp 2 - S-Expression Printer
+#
+# Converts Sexpr values back to readable string form.
+# Used by the REPL to display results.
+
+include "types"
+
+# ============================================
+# String Escape Handling
+# ============================================
+
+# For now, just use the string directly
+# TODO: Add proper escaping for \n, \t, etc.
+: escape-string ( String -- String )
+  ;
+
+# ============================================
+# Main Printer
+# ============================================
+
+: print-list-items ( Sexpr -- String )
+  dup snil? if
+    drop ""
+  else
+    dup scar print-sexpr
+    swap scdr
+    dup snil? if
+      drop
+    else
+      " " swap print-list-items string.concat string.concat
+    then
+  then ;
+
+: print-sexpr ( Sexpr -- String )
+  dup snum? if
+    snum-val int->string
+  else dup sfloat? if
+    sfloat-val float->string
+  else dup ssym? if
+    ssym-name
+  else dup sstr? if
+    sstr-val escape-string "\"" swap string.concat "\"" string.concat
+  else dup snil? if
+    drop "()"
+  else dup scons? if
+    "(" swap print-list-items string.concat ")" string.concat
+  else dup sfunc? if
+    drop "<function>"
+  else
+    drop "<unknown>"
+  then then then then then then then ;
+
+# ============================================
+# Public API
+# ============================================
+
+: print ( Sexpr -- String )
+  print-sexpr ;
+
+# Print a result (Ok shows value, Err shows error message)
+: print-result ( Result -- String )
+  dup ok? if
+    unwrap print-sexpr
+  else
+    "Error: " swap err-msg string.concat
+  then ;
+
+# Note: No main defined - this is a library module

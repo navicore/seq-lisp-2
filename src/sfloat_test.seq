@@ -1,0 +1,15 @@
+include "types"
+
+: main ( -- )
+  # Test sfloat with wrong type - should this work?
+  "hello" sfloat
+  "Made sfloat from string??" io.write-line
+  dup sfloat? if
+    "It's an sfloat!" io.write-line
+    sfloat-val
+    "This would crash if not a real float" io.write-line
+  else
+    "Not sfloat" io.write-line
+  then
+  drop
+;

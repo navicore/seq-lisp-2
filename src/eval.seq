@@ -1,0 +1,188 @@
+# SeqLisp 2 - Evaluator (Minimal)
+#
+# Minimal Lisp evaluator implementing:
+#   Special forms: quote, if
+#   Primitives: car, cdr, cons, atom, +, -, *, /
+
+include "types"
+
+# ============================================
+# Built-in Operations
+# ============================================
+
+: builtin-car ( Sexpr -- Result )
+  scar scar ok ;
+
+: builtin-cdr ( Sexpr -- Result )
+  scar scdr ok ;
+
+: builtin-cons ( Sexpr -- Result )
+  dup scar swap scdr scar scons ok ;
+
+: builtin-atom ( Sexpr -- Result )
+  scar atom? if "t" ssym else snil then ok ;
+
+: builtin-add ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  i.+ snum ok ;
+
+: builtin-sub ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  swap i.- snum ok ;
+
+: builtin-mul ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  i.* snum ok ;
+
+: builtin-lt ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  swap i.< if "t" ssym else snil then ok ;
+
+: builtin-eq ( Sexpr -- Result )
+  dup scar swap scdr scar
+  2dup snum? swap snum? and if
+    snum-val swap snum-val i.= if "t" ssym else snil then ok
+  else 2dup ssym? swap ssym? and if
+    ssym-name swap ssym-name string.equal? if "t" ssym else snil then ok
+  else 2dup snil? swap snil? and if
+    drop drop "t" ssym ok
+  else
+    drop drop snil ok
+  then then then ;
+
+: apply-builtin ( String Sexpr -- Result )
+  over "car" string.equal? if nip builtin-car
+  else over "cdr" string.equal? if nip builtin-cdr
+  else over "cons" string.equal? if nip builtin-cons
+  else over "atom" string.equal? if nip builtin-atom
+  else over "+" string.equal? if nip builtin-add
+  else over "-" string.equal? if nip builtin-sub
+  else over "*" string.equal? if nip builtin-mul
+  else over "<" string.equal? if nip builtin-lt
+  else over "eq" string.equal? if nip builtin-eq
+  else
+    drop "unknown: " swap string.concat err
+  then then then then then then then then then ;
+
+: is-builtin? ( String -- Bool )
+  dup "car" string.equal?
+  over "cdr" string.equal? or
+  over "cons" string.equal? or
+  over "atom" string.equal? or
+  over "+" string.equal? or
+  over "-" string.equal? or
+  over "*" string.equal? or
+  over "<" string.equal? or
+  over "eq" string.equal? or
+  nip ;
+
+# ============================================
+# Evaluation
+# ============================================
+
+: eval-list ( Sexpr Env -- Result )
+  over snil? if
+    drop drop snil ok
+  else
+    over scar over eval-sexpr
+    dup err? if
+      nip nip
+    else
+      unwrap rot scdr rot eval-list
+      dup err? if
+        nip
+      else
+        unwrap swap scons ok
+      then
+    then
+  then ;
+
+: eval-sexpr ( Sexpr Env -- Result )
+  over snum? if
+    drop ok
+  else over sfloat? if
+    drop ok
+  else over sstr? if
+    drop ok
+  else over snil? if
+    drop ok
+  else over ssym? if
+    swap ssym-name swap env-lookup
+  else over scons? if
+    over scar dup ssym? if
+      ssym-name
+      dup "quote" string.equal? if
+        # sexpr env name -> sexpr -> (cdr sexpr) -> (car (cdr sexpr))
+        drop drop scdr scar ok
+      else dup "if" string.equal? if
+        # sexpr env name -> eval (if test then else)
+        drop
+        # sexpr env
+        over scdr scar over eval-sexpr
+        # sexpr env result
+        dup err? if
+          nip nip
+        else
+          unwrap snil? if
+            # false branch: sexpr env
+            swap scdr scdr scdr scar swap eval-sexpr
+          else
+            # true branch: sexpr env
+            swap scdr scdr scar swap eval-sexpr
+          then
+        then
+      else dup "lambda" string.equal? if
+        # sexpr env name -> (lambda (params) body)
+        drop
+        # sexpr env
+        over scdr scar
+        # sexpr env params
+        rot scdr scdr scar
+        # env params body
+        rot sfunc ok
+        # result
+      else dup is-builtin? if
+        # sexpr env name -> call builtin
+        rot scdr rot eval-list
+        # name result
+        dup err? if
+          nip
+        else
+          unwrap swap apply-builtin
+        then
+      else
+        # Unknown function - for now just error
+        drop drop drop "unknown function" err
+      then then then then
+    else
+      drop drop drop "invalid form" err
+    then
+  else
+    drop drop "unknown expr" err
+  then then then then then then ;
+
+: bind-params ( Sexpr Sexpr Env -- Env )
+  rot
+  dup snil? if
+    drop nip
+  else
+    dup scar ssym-name
+    3 pick scar
+    3 roll env-bind
+    swap scdr swap scdr swap
+    bind-params
+  then ;
+
+: eval ( Sexpr Env -- Result Env )
+  # sexpr env
+  2dup eval-sexpr
+  # sexpr env result
+  rot drop swap
+  # result env
+;
+
+# Note: No main defined - this is a library module

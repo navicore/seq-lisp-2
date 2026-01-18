@@ -1,0 +1,29 @@
+include "reader"
+
+# Simple test - just check ok?/err?
+: test-read ( String -- )
+  dup io.write ": " io.write
+  read
+  dup ok? if
+    drop "OK" io.write-line
+  else
+    "ERR - " io.write
+    err-msg io.write-line
+  then ;
+
+: main ( -- )
+  "Testing reader..." io.write-line
+  
+  "42" test-read
+  "-17" test-read
+  "foo" test-read
+  "()" test-read
+  "(a b c)" test-read
+  "(1 2 3)" test-read
+  "'x" test-read
+  "; comment\n42" test-read
+  "3.14" test-read
+  "-2.5" test-read
+  
+  "All tests done." io.write-line
+;

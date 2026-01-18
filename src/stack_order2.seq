@@ -1,0 +1,28 @@
+# Test function that returns two values
+: make-pair ( Int Int -- Int Int )
+  # Takes a b with b on top
+  # Just return them in same order
+  ;  
+
+: swap-pair ( Int Int -- Int Int )
+  # Takes a b, returns b a
+  swap ;
+
+: test1 ( -- )
+  "Test1: make-pair 1 2 should give (1 bottom, 2 top)" io.write-line
+  1 2 make-pair
+  int->string io.write " (was top)" io.write-line
+  int->string io.write " (was bottom)" io.write-line
+;
+
+: test2 ( -- )
+  "Test2: swap-pair 1 2 should give (2 bottom, 1 top)" io.write-line
+  1 2 swap-pair
+  int->string io.write " (was top)" io.write-line
+  int->string io.write " (was bottom)" io.write-line
+;
+
+: main ( -- )
+  test1
+  test2
+;

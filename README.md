@@ -1,10 +1,12 @@
 # SeqLisp 2
 
-A minimal Lisp implementation in [Seq](https://github.com/navicore/patch-seq), designed for correctness and simplicity.
+A minimal Lisp implementation in [Seq](https://github.com/navicore/patch-seq),
+designed for correctness and simplicity.
 
 ## Philosophy
 
-Rather than porting a complex codebase, SeqLisp 2 takes a bootstrapping approach inspired by McCarthy's original Lisp (1960):
+Rather than porting a complex codebase, SeqLisp 2 takes a bootstrapping approach
+inspired by McCarthy's original Lisp (1960):
 
 1. **Minimal Kernel in Seq** - Implement only the primitives that *must* be in the host language
 2. **Self-Hosting Core** - Implement everything else in Lisp itself

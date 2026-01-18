@@ -1,0 +1,2 @@
+include "types"
+: main ( -- ) "types ok" io.write-line ;

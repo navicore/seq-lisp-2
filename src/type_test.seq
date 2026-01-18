@@ -1,0 +1,14 @@
+include "types"
+
+union Reader {
+  RState { input: String, pos: Int }
+}
+
+# Test if Sexpr can be used where Float is expected
+: take-float ( Float -- )
+  drop ;
+
+: main ( -- )
+  "test" 0 Make-RState  # Make a Reader
+  take-float  # Should fail type check
+;

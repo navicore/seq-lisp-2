@@ -1,0 +1,337 @@
+# SeqLisp 2 - S-Expression Reader
+#
+# Parses strings into Sexpr values.
+# Uses Result type for error handling.
+#
+# Supports:
+#   - Integers: 42, -17
+#   - Floats: 3.14, -2.5
+#   - Symbols: foo, +, <=, string->list
+#   - Strings: "hello world", "with \"escapes\""
+#   - Lists: (a b c), ()
+#   - Quote: 'x -> (quote x)
+#   - Comments: ; to end of line
+
+include "types"
+
+# ============================================
+# Reader State
+# ============================================
+
+union Reader {
+  RState { input: String, pos: Int }
+}
+
+: reader-new ( String -- Reader )
+  0 Make-RState ;
+
+: reader-input ( Reader -- String )
+  0 variant.field-at ;
+
+: reader-pos ( Reader -- Int )
+  1 variant.field-at ;
+
+: reader-set-pos ( Int Reader -- Reader )
+  reader-input swap Make-RState ;
+
+# ============================================
+# Character Utilities
+# ============================================
+
+: reader-eof? ( Reader -- Bool )
+  dup reader-pos swap reader-input string.length i.>= ;
+
+: reader-peek ( Reader -- Int )
+  dup reader-eof? if
+    drop -1
+  else
+    dup reader-pos swap reader-input swap string.char-at
+  then ;
+
+: reader-advance ( Reader -- Reader )
+  dup reader-pos 1 i.+ swap reader-set-pos ;
+
+: reader-next ( Reader -- Int Reader )
+  dup reader-peek swap reader-advance ;
+
+# ============================================
+# Character Classification
+# ============================================
+
+: is-whitespace? ( Int -- Bool )
+  dup 32 i.=
+  over 9 i.= or
+  over 10 i.= or
+  over 13 i.= or
+  nip ;
+
+: is-digit? ( Int -- Bool )
+  dup 48 i.>= swap 57 i.<= and ;
+
+: is-symbol-start? ( Int -- Bool )
+  dup is-digit? not
+  over 40 i.= not and
+  over 41 i.= not and
+  over 34 i.= not and
+  over 39 i.= not and
+  over 59 i.= not and
+  over -1 i.= not and
+  swap is-whitespace? not and ;
+
+: is-symbol-char? ( Int -- Bool )
+  dup 40 i.= not
+  over 41 i.= not and
+  over 34 i.= not and
+  over 59 i.= not and
+  over -1 i.= not and
+  swap is-whitespace? not and ;
+
+# ============================================
+# Whitespace and Comments
+# ============================================
+
+: skip-comment ( Reader -- Reader )
+  dup reader-peek
+  dup -1 i.= over 10 i.= or if
+    drop
+  else
+    drop reader-advance skip-comment
+  then ;
+
+: skip-whitespace ( Reader -- Reader )
+  dup reader-peek
+  dup is-whitespace? if
+    drop reader-advance skip-whitespace
+  else
+    dup 59 i.= if
+      drop skip-comment skip-whitespace
+    else
+      drop
+    then
+  then ;
+
+# ============================================
+# Number Parsing
+# ============================================
+
+: parse-integer ( Int Reader -- Int Reader )
+  dup reader-peek
+  dup is-digit? if
+    48 i.-
+    rot 10 i.* i.+
+    swap reader-advance
+    parse-integer
+  else
+    drop
+  then ;
+
+: has-decimal? ( Reader -- Reader Bool )
+  dup reader-peek 46 i.= ;
+
+: parse-decimal ( Float Float Reader -- Float Reader )
+  dup reader-peek
+  dup is-digit? if
+    48 i.- int->float    # whole divisor reader digit.0
+    2 pick f./           # whole divisor reader (digit/divisor)
+    3 roll f.+           # divisor reader new-whole
+    rot 10.0 f.*         # reader new-whole new-divisor
+    rot                  # new-whole new-divisor reader
+    reader-advance
+    parse-decimal
+  else
+    drop nip             # whole reader (drop char and divisor)
+  then ;
+
+: parse-number ( Reader -- Result Reader )
+  dup reader-peek 45 i.= if
+    reader-advance
+    0 swap parse-integer
+    has-decimal? if
+      reader-advance
+      swap int->float 10.0 rot parse-decimal
+      -1.0 f.* sfloat ok swap
+    else
+      swap 0 swap i.- snum ok swap
+    then
+  else
+    0 swap parse-integer
+    has-decimal? if
+      reader-advance
+      swap int->float 10.0 rot parse-decimal
+      sfloat ok swap
+    else
+      swap snum ok swap
+    then
+  then ;
+
+# ============================================
+# Symbol Parsing
+# ============================================
+
+: parse-symbol-chars ( String Reader -- String Reader )
+  dup reader-peek
+  dup is-symbol-char? if
+    char->string rot swap string.concat swap
+    reader-advance parse-symbol-chars
+  else
+    drop
+  then ;
+
+: parse-symbol ( Reader -- Result Reader )
+  "" swap parse-symbol-chars
+  swap ssym ok swap ;
+
+# ============================================
+# String Parsing
+# ============================================
+
+: parse-string-chars ( String Reader -- Result Reader )
+  dup reader-eof? if
+    nip "unterminated string" err swap
+  else
+    dup reader-peek
+    dup 34 i.= if
+      drop reader-advance
+      swap sstr ok swap
+    else
+      dup 92 i.= if
+        drop reader-advance
+        dup reader-eof? if
+          nip "unterminated escape" err swap
+        else
+          reader-next
+          dup 110 i.= if drop 10
+          else dup 116 i.= if drop 9
+          else dup 114 i.= if drop 13
+          else dup 34 i.= if drop 34
+          else dup 92 i.= if drop 92
+          else
+          then then then then then
+          char->string rot swap string.concat swap
+          parse-string-chars
+        then
+      else
+        char->string rot swap string.concat swap
+        reader-advance parse-string-chars
+      then
+    then
+  then ;
+
+: parse-string ( Reader -- Result Reader )
+  reader-advance
+  "" swap parse-string-chars ;
+
+# ============================================
+# List Parsing
+# ============================================
+
+: parse-list-items ( Reader -- Result Reader )
+  skip-whitespace
+  dup reader-peek
+  dup -1 i.= if
+    drop "unterminated list" err swap
+  else
+    dup 41 i.= if
+      drop reader-advance snil ok swap
+    else
+      drop
+      read-sexpr
+      over err? if
+      else
+        swap unwrap swap
+        parse-list-items
+        over err? if
+          rot drop
+        else
+          swap unwrap
+          rot swap scons
+          ok swap
+        then
+      then
+    then
+  then ;
+
+: parse-list ( Reader -- Result Reader )
+  reader-advance
+  parse-list-items ;
+
+# ============================================
+# Quote Parsing
+# ============================================
+
+: parse-quote ( Reader -- Result Reader )
+  reader-advance
+  read-sexpr
+  over err? if
+  else
+    swap unwrap
+    "quote" ssym swap
+    snil scons scons
+    ok swap
+  then ;
+
+# ============================================
+# Main Reader
+# ============================================
+
+: read-sexpr ( Reader -- Result Reader )
+  skip-whitespace
+  dup reader-eof? if
+    "unexpected end of input" err swap
+  else
+    dup reader-peek
+    dup 40 i.= if
+      drop parse-list
+    else dup 41 i.= if
+      drop "unexpected ')'" err swap
+    else dup 34 i.= if
+      drop parse-string
+    else dup 39 i.= if
+      drop parse-quote
+    else dup 45 i.= if
+      drop
+      dup reader-advance reader-peek is-digit? if
+        parse-number
+      else
+        parse-symbol
+      then
+    else dup is-digit? if
+      drop parse-number
+    else dup is-symbol-start? if
+      drop parse-symbol
+    else
+      drop "unexpected character" err swap
+    then then then then then then then
+  then ;
+
+# ============================================
+# Public API
+# ============================================
+
+: read ( String -- Result )
+  reader-new read-sexpr drop ;
+
+: read-all-loop ( Reader -- Result )
+  skip-whitespace
+  dup reader-eof? if
+    drop snil ok
+  else
+    read-sexpr            # Result Reader
+    over err? if
+      drop                # Result (drop Reader, keep error)
+    else
+      swap unwrap swap    # element Reader
+      read-all-loop       # element Result
+      dup err? if
+        nip               # Result (drop element, keep error)
+      else
+        unwrap            # element rest-list
+        swap scons ok     # Result
+      then
+    then
+  then ;
+
+: read-all ( String -- Result )
+  reader-new read-all-loop ;
+
+# Note: No main defined - this is a library module

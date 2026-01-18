@@ -1,0 +1,64 @@
+# Simple eval test
+include "../../src/types"
+include "../../src/reader"
+include "../../src/printer"
+include "../../src/eval"
+
+: main ( -- )
+  "Testing quote..." io.write-line
+
+  # First, let's just parse and print
+  "'foo" read
+  dup ok? if
+    "Parsed OK: " io.write
+    unwrap dup print io.write-line
+
+    # Now check structure
+    "Checking structure..." io.write-line
+    dup scons? if
+      "Is cons" io.write-line
+      dup scar dup ssym? if
+        ssym-name "Car is symbol: " io.write io.write-line
+      else
+        drop "Car is not symbol" io.write-line
+      then
+      scdr dup scons? if
+        "Cdr is cons" io.write-line
+        scar dup ssym? if
+          ssym-name "Cdr's car is symbol: " io.write io.write-line
+        else
+          drop "Cdr's car is not symbol" io.write-line
+        then
+      else
+        drop "Cdr is not cons" io.write-line
+      then
+    else
+      drop "Not a cons" io.write-line
+    then
+  else
+    "Parse error: " io.write
+    err-msg io.write-line
+  then
+
+  "Now evaluating..." io.write-line
+  "'foo" read
+  dup ok? if
+    unwrap
+    "Unwrapped OK" io.write-line
+    env-empty
+    "Created env" io.write-line
+    eval-sexpr
+    "Eval returned" io.write-line
+    dup ok? if
+      unwrap print io.write-line
+    else
+      "Eval error: " io.write
+      err-msg io.write-line
+    then
+  else
+    "Read failed" io.write-line
+    drop
+  then
+
+  "Done." io.write-line
+;

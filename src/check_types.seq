@@ -1,0 +1,21 @@
+include "reader"
+
+: check-ok-type ( -- )
+  3.0 10.0 "3.14" reader-new reader-advance reader-advance
+  parse-decimal
+  "After parse-decimal" io.write-line
+  sfloat  
+  "After sfloat, trying to get value" io.write-line
+  sfloat-val
+  "Got value, trying to print" io.write-line
+  # This should crash if it's not actually a float
+  -1.0 f.*
+  "Multiplied by -1" io.write-line
+  drop
+  drop
+;
+
+: main ( -- ) 
+  check-ok-type
+  "done" io.write-line
+;

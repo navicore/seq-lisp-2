@@ -1,0 +1,2 @@
+include "reader"
+: main ( -- ) "ok" io.write-line ;
