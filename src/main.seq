@@ -1,11 +1,79 @@
 # SeqLisp 2 - Entry Point
 #
 # Minimal Lisp interpreter in Seq.
-# Currently just loads types and runs tests.
+# Interactive REPL (Read-Eval-Print Loop)
 
 include "types"
+include "reader"
+include "printer"
+include "eval"
+
+# ============================================
+# REPL Implementation
+# ============================================
+
+# Strip trailing newline/carriage return from string
+: strip-newline ( String -- String )
+  dup string.length
+  dup 0 i.= if
+    drop
+  else
+    1 i.-
+    dup 2 pick swap string.char-at
+    dup 10 i.= over 13 i.= or if
+      drop 0 swap string.substring
+    else
+      drop drop
+    then
+  then ;
+
+: eval-print ( Env String -- Env )
+  read
+  dup err? if
+    "Parse error: " io.write err-msg io.write-line
+  else
+    unwrap swap eval
+    swap
+    dup err? if
+      "Error: " io.write err-msg io.write-line
+    else
+      unwrap print io.write-line
+    then
+  then ;
+
+: repl ( Env -- Env Bool )
+  # Returns: new-env, should-continue
+  "> " io.write
+  io.read-line
+  # Stack: Env String Bool (success flag from read-line)
+  not if
+    # EOF or read error
+    drop false
+  else
+    # Got a line - strip trailing newline
+    strip-newline
+    dup "quit" string.equal? if
+      drop false
+    else dup "exit" string.equal? if
+      drop false
+    else dup string.length 0 i.= if
+      drop true
+    else
+      eval-print true
+    then then then
+  then ;
+
+: repl-loop ( Env -- )
+  repl
+  if
+    repl-loop
+  else
+    drop "Goodbye!" io.write-line
+  then ;
 
 : main ( -- )
   "SeqLisp 2 - Minimal Lisp" io.write-line
-  "Type definitions loaded." io.write-line
+  "Type 'quit' or 'exit' to exit." io.write-line
+  ""  io.write-line
+  env-empty repl-loop
 ;

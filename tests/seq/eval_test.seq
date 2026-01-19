@@ -11,6 +11,14 @@ include "../../src/eval"
     unwrap env-empty eval drop
   then ;
 
+# Eval with environment threading for define tests
+: eval-in-env ( String Env -- Result Env )
+  swap read dup err? if
+    swap
+  else
+    unwrap swap eval
+  then ;
+
 : test-eval-number ( -- )
   "test eval number... " io.write
   "42" eval-str
@@ -187,6 +195,167 @@ include "../../src/eval"
   io.write-line
 ;
 
+# ============================================
+# New Tests for Phase 1 Features
+# ============================================
+
+: test-eval-div ( -- )
+  "test eval div... " io.write
+  "(/ 10 3)" eval-str
+  dup ok? if
+    unwrap snum-val 3 i.= if "PASS" else "FAIL (wrong quotient)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-mod ( -- )
+  "test eval mod... " io.write
+  "(mod 10 3)" eval-str
+  dup ok? if
+    unwrap snum-val 1 i.= if "PASS" else "FAIL (wrong remainder)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-gt ( -- )
+  "test eval gt... " io.write
+  "(> 5 3)" eval-str
+  dup ok? if
+    unwrap ssym-name "t" string.equal? if "PASS" else "FAIL (not t)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-gt-false ( -- )
+  "test eval gt false... " io.write
+  "(> 3 5)" eval-str
+  dup ok? if
+    unwrap snil? if "PASS" else "FAIL (not nil)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-num-eq ( -- )
+  "test eval num eq... " io.write
+  "(= 5 5)" eval-str
+  dup ok? if
+    unwrap ssym-name "t" string.equal? if "PASS" else "FAIL (not t)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-num-eq-false ( -- )
+  "test eval num eq false... " io.write
+  "(= 5 3)" eval-str
+  dup ok? if
+    unwrap snil? if "PASS" else "FAIL (not nil)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-lambda-apply ( -- )
+  "test eval lambda apply... " io.write
+  "((lambda (x) (+ x 1)) 5)" eval-str
+  dup ok? if
+    unwrap snum-val 6 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-lambda-multi-param ( -- )
+  "test eval lambda multi-param... " io.write
+  "((lambda (x y) (+ x y)) 3 4)" eval-str
+  dup ok? if
+    unwrap snum-val 7 i.= if "PASS" else "FAIL (wrong sum)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-lambda-nested ( -- )
+  "test eval lambda nested... " io.write
+  "((lambda (x) ((lambda (y) (+ x y)) 2)) 3)" eval-str
+  dup ok? if
+    unwrap snum-val 5 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-define-var ( -- )
+  "test eval define var... " io.write
+  "(define x 42)" env-empty eval-in-env
+  # result env
+  swap drop
+  # env
+  "x" swap env-lookup
+  dup ok? if
+    unwrap snum-val 42 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-define-use ( -- )
+  "test eval define and use... " io.write
+  "(define x 10)" env-empty eval-in-env
+  swap drop
+  "(+ x 5)" swap eval-in-env
+  drop
+  dup ok? if
+    unwrap snum-val 15 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-define-func ( -- )
+  "test eval define function... " io.write
+  "(define square (lambda (x) (* x x)))" env-empty eval-in-env
+  swap drop
+  "(square 5)" swap eval-in-env
+  drop
+  dup ok? if
+    unwrap snum-val 25 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
+: test-eval-define-recursive ( -- )
+  "test eval recursive function... " io.write
+  # Define factorial
+  "(define fact (lambda (n) (if (< n 2) 1 (* n (fact (- n 1))))))" env-empty eval-in-env
+  swap drop
+  "(fact 5)" swap eval-in-env
+  drop
+  dup ok? if
+    unwrap snum-val 120 i.= if "PASS" else "FAIL (wrong value)" then
+  else
+    drop "FAIL (error)"
+  then
+  io.write-line
+;
+
 : main ( -- )
   "Running SeqLisp 2 eval tests..." io.write-line
   "================================" io.write-line
@@ -197,6 +366,8 @@ include "../../src/eval"
   test-eval-add
   test-eval-sub
   test-eval-mul
+  test-eval-div
+  test-eval-mod
   test-eval-car
   test-eval-cdr
   test-eval-cons
@@ -205,7 +376,18 @@ include "../../src/eval"
   test-eval-eq-true
   test-eval-eq-false
   test-eval-lt
+  test-eval-gt
+  test-eval-gt-false
+  test-eval-num-eq
+  test-eval-num-eq-false
   test-eval-lambda
+  test-eval-lambda-apply
+  test-eval-lambda-multi-param
+  test-eval-lambda-nested
+  test-eval-define-var
+  test-eval-define-use
+  test-eval-define-func
+  test-eval-define-recursive
   "================================" io.write-line
   "All eval tests complete." io.write-line
 ;
