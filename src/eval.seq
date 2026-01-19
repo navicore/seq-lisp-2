@@ -1,8 +1,8 @@
 # SeqLisp 2 - Evaluator (Minimal)
 #
 # Minimal Lisp evaluator implementing:
-#   Special forms: quote, if
-#   Primitives: car, cdr, cons, atom, +, -, *, /
+#   Special forms: quote, if, lambda, define
+#   Primitives: car, cdr, cons, atom, eq, +, -, *, /, mod, <, >, =
 
 include "types"
 
@@ -30,17 +30,37 @@ include "types"
 : builtin-sub ( Sexpr -- Result )
   dup scar snum-val
   swap scdr scar snum-val
-  swap i.- snum ok ;
+  i.- snum ok ;
 
 : builtin-mul ( Sexpr -- Result )
   dup scar snum-val
   swap scdr scar snum-val
   i.* snum ok ;
 
+: builtin-div ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  i./ snum ok ;
+
+: builtin-mod ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  i.modulo snum ok ;
+
 : builtin-lt ( Sexpr -- Result )
   dup scar snum-val
   swap scdr scar snum-val
-  swap i.< if "t" ssym else snil then ok ;
+  i.< if "t" ssym else snil then ok ;
+
+: builtin-gt ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  i.> if "t" ssym else snil then ok ;
+
+: builtin-num-eq ( Sexpr -- Result )
+  dup scar snum-val
+  swap scdr scar snum-val
+  i.= if "t" ssym else snil then ok ;
 
 : builtin-eq ( Sexpr -- Result )
   dup scar swap scdr scar
@@ -62,11 +82,15 @@ include "types"
   else over "+" string.equal? if nip builtin-add
   else over "-" string.equal? if nip builtin-sub
   else over "*" string.equal? if nip builtin-mul
+  else over "/" string.equal? if nip builtin-div
+  else over "mod" string.equal? if nip builtin-mod
   else over "<" string.equal? if nip builtin-lt
+  else over ">" string.equal? if nip builtin-gt
+  else over "=" string.equal? if nip builtin-num-eq
   else over "eq" string.equal? if nip builtin-eq
   else
-    drop "unknown: " swap string.concat err
-  then then then then then then then then then ;
+    drop "unknown builtin: " swap string.concat err
+  then then then then then then then then then then then then then ;
 
 : is-builtin? ( String -- Bool )
   dup "car" string.equal?
@@ -76,7 +100,11 @@ include "types"
   over "+" string.equal? or
   over "-" string.equal? or
   over "*" string.equal? or
+  over "/" string.equal? or
+  over "mod" string.equal? or
   over "<" string.equal? or
+  over ">" string.equal? or
+  over "=" string.equal? or
   over "eq" string.equal? or
   nip ;
 
@@ -84,6 +112,7 @@ include "types"
 # Evaluation
 # ============================================
 
+# Evaluate a list of expressions, returning a list of results
 : eval-list ( Sexpr Env -- Result )
   over snil? if
     drop drop snil ok
@@ -96,11 +125,54 @@ include "types"
       dup err? if
         nip
       else
-        unwrap swap scons ok
+        # Stack: first-val rest-result
+        unwrap
+        # Stack: first-val rest-list
+        scons ok
       then
     then
   then ;
 
+# Bind params to args, extending the environment
+# params is a list of symbols, args is a list of values
+: bind-params ( Sexpr Sexpr Env -- Env )
+  # Stack: params args env
+  2 pick snil? if
+    # No more params - return env
+    nip nip
+  else
+    # Get param name and arg value
+    # Stack: params args env
+    2 pick scar ssym-name
+    # Stack: params args env param-name
+    2 pick scar
+    # Stack: params args env param-name arg-value
+    2 pick
+    # Stack: params args env param-name arg-value env
+    env-bind
+    # Stack: params args env new-env
+    nip
+    # Stack: params args new-env
+    rot scdr rot scdr rot
+    # Stack: rest-params rest-args new-env
+    bind-params
+  then ;
+
+# Apply a user-defined function to evaluated arguments
+: apply-func ( Sexpr Sexpr -- Result )
+  # func args
+  over sfunc-params
+  over
+  # func args params args (indices: 3 2 1 0)
+  3 pick sfunc-env
+  # func args params args closure-env
+  bind-params
+  # func args extended-env
+  nip swap sfunc-body swap
+  # body extended-env
+  eval-sexpr ;
+
+# Main evaluation function
 : eval-sexpr ( Sexpr Env -- Result )
   over snum? if
     drop ok
@@ -111,78 +183,188 @@ include "types"
   else over snil? if
     drop ok
   else over ssym? if
-    swap ssym-name swap env-lookup
+    # Handle special symbols that evaluate to themselves
+    over ssym-name "t" string.equal? if
+      drop ok
+    else over ssym-name "nil" string.equal? if
+      drop drop snil ok
+    else
+      swap ssym-name swap env-lookup
+    then then
   else over scons? if
     over scar dup ssym? if
       ssym-name
       dup "quote" string.equal? if
-        # sexpr env name -> sexpr -> (cdr sexpr) -> (car (cdr sexpr))
+        # (quote expr) -> expr
         drop drop scdr scar ok
       else dup "if" string.equal? if
-        # sexpr env name -> eval (if test then else)
+        # (if test then else)
         drop
-        # sexpr env
         over scdr scar over eval-sexpr
-        # sexpr env result
         dup err? if
           nip nip
         else
           unwrap snil? if
-            # false branch: sexpr env
+            # false branch
             swap scdr scdr scdr scar swap eval-sexpr
           else
-            # true branch: sexpr env
+            # true branch
             swap scdr scdr scar swap eval-sexpr
           then
         then
       else dup "lambda" string.equal? if
-        # sexpr env name -> (lambda (params) body)
+        # (lambda (params) body) -> SFunc
+        drop
+        over scdr scar
+        rot scdr scdr scar
+        rot sfunc ok
+      else dup "define" string.equal? if
+        # (define name value) -> modifies env, returns value
+        # Note: eval-sexpr doesn't actually modify env, that's done in eval
+        # Here we just evaluate and return the value
         drop
         # sexpr env
-        over scdr scar
-        # sexpr env params
-        rot scdr scdr scar
-        # env params body
-        rot sfunc ok
+        swap scdr scdr scar swap
+        # value-expr env
+        eval-sexpr
         # result
       else dup is-builtin? if
-        # sexpr env name -> call builtin
+        # Builtin: eval args then apply
+        # Stack: sexpr env name
         rot scdr rot eval-list
-        # name result
+        # Stack: name result
         dup err? if
           nip
         else
-          unwrap swap apply-builtin
+          unwrap apply-builtin
         then
       else
-        # Unknown function - for now just error
-        drop drop drop "unknown function" err
-      then then then then
+        # Try to look up as a function variable
+        dup 2 pick env-lookup
+        # sexpr env name lookup-result
+        dup ok? if
+          unwrap
+          # sexpr env name func
+          dup sfunc? if
+            # Apply user function
+            nip
+            # sexpr env func
+            rot scdr rot
+            # func args-exprs env
+            eval-list
+            # func args-result
+            dup err? if
+              nip
+            else
+              unwrap
+              # func args
+              apply-func
+            then
+          else
+            drop drop drop drop "not a function" err
+          then
+        else
+          # Unknown function
+          drop drop drop drop "unknown function" err
+        then
+      then then then then then
     else
-      drop drop drop "invalid form" err
+      # Head is not a symbol - might be a lambda expression
+      # Stack: sexpr env car (car is the head, non-symbol)
+      # Evaluate the head expression
+      over swap
+      # Stack: sexpr env env car
+      swap
+      # Stack: sexpr env car env
+      eval-sexpr
+      # Stack: sexpr env head-result
+      dup err? if
+        nip nip
+      else
+        unwrap
+        # Stack: sexpr env head-val
+        dup sfunc? if
+          # Apply lambda: eval args, then call
+          rot scdr rot
+          # Stack: head-val args-exprs env
+          eval-list
+          # Stack: head-val args-result
+          dup err? if
+            nip
+          else
+            unwrap
+            # Stack: head-val args
+            apply-func
+          then
+        else
+          drop drop drop "not a function" err
+        then
+      then
     then
   else
     drop drop "unknown expr" err
   then then then then then then ;
 
-: bind-params ( Sexpr Sexpr Env -- Env )
-  rot
-  dup snil? if
-    drop nip
-  else
-    dup scar ssym-name
-    3 pick scar
-    3 roll env-bind
-    swap scdr swap scdr swap
-    bind-params
-  then ;
-
+# Eval with environment threading (for define)
+# Returns both result and potentially modified env
 : eval ( Sexpr Env -- Result Env )
-  # sexpr env
-  2dup eval-sexpr
-  # sexpr env result
-  rot drop swap
-  # result env
-;
+  over scons? if
+    over scar dup ssym? if
+      ssym-name "define" string.equal? if
+        # Handle define specially to update environment
+        # Stack: sexpr env
+        swap dup scdr scar
+        # Stack: env sexpr name-sexpr
+        swap scdr scdr scar
+        # Stack: env name-sexpr value-expr
+        2 pick
+        # Stack: env name-sexpr value-expr env
+        eval-sexpr
+        # Stack: env name-sexpr result
+        dup err? if
+          # Error: return error and original env
+          # Stack: env name-sexpr result
+          nip swap
+          # Stack: result env
+        else
+          # Success: bind and return new env
+          # Stack: env name-sexpr result
+          unwrap
+          # Stack: env name-sexpr value
+          swap ssym-name swap
+          # Stack: env name value
+          rot
+          # Stack: name value env
+          env-bind
+          # Stack: new-env
+          snil ok swap
+          # Stack: result new-env
+        then
+      else
+        # Not define - regular evaluation, keep env unchanged
+        # Stack: sexpr env
+        over over eval-sexpr
+        # Stack: sexpr env result
+        rot drop swap
+        # Stack: result env
+      then
+    else
+      # Head is not a symbol
+      # Stack: sexpr env car (car is non-symbol)
+      drop
+      # Stack: sexpr env
+      over over eval-sexpr
+      # Stack: sexpr env result
+      rot drop swap
+      # Stack: result env
+    then
+  else
+    # Not a cons - simple expression
+    # Stack: sexpr env
+    over over eval-sexpr
+    # Stack: sexpr env result
+    rot drop swap
+    # Stack: result env
+  then ;
 
 # Note: No main defined - this is a library module

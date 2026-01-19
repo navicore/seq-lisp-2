@@ -24,6 +24,8 @@ test-seq:
     @echo "Running Seq tests..."
     seqc build tests/seq/run_tests.seq -o target/test-types
     ./target/test-types
+    seqc build tests/seq/eval_test.seq -o target/test-eval
+    ./target/test-eval
 
 # Run Lisp-level tests
 test-lisp: build
